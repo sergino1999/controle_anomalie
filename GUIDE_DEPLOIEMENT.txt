@@ -1,0 +1,36 @@
+PUBLIER L'APPLICATION EN LIGNE (sans dépendre de votre ordinateur)
+===================================================================
+
+A. Sur GitHub (github.com)
+  1. Créez un compte GitHub (gratuit).
+  2. Cliquez sur "New repository". Nom : controle-anomalies. Cochez PRIVATE. Créez.
+  3. Cliquez sur "uploading an existing file".
+  4. Glissez TOUS les fichiers du dossier dézippé (y compris le dossier .streamlit).
+     !! N'envoyez JAMAIS un fichier nommé secrets.toml (votre clé Kobo y est).
+     Le fichier secrets.toml.exemple, lui, peut être envoyé : il ne contient rien de secret.
+  5. Cliquez sur "Commit changes".
+
+B. Sur Streamlit Community Cloud (share.streamlit.io)
+  1. Connectez-vous avec votre compte GitHub.
+  2. Cliquez sur "Create app" (ou "New app"), puis choisissez votre dépôt controle-anomalies,
+     la branche main, et le fichier principal : app.py.
+  3. Ouvrez "Advanced settings" > "Secrets" et collez ceci (avec vos vraies valeurs) :
+
+        KOBO_SERVER = "https://kf.kobotoolbox.org"
+        KOBO_TOKEN = "votre-cle-API-kobo"
+        KOBO_ASSET_UID = "identifiant-du-formulaire"
+        APP_PASSWORD = "un-mot-de-passe-solide"
+
+  4. Cliquez sur "Deploy". Au bout de quelques minutes, l'appli a une adresse fixe
+     du type https://nom-choisi.streamlit.app
+
+C. Donner l'accès aux deux collègues
+  1. Dans l'appli, cliquez sur "Share" (en haut à droite).
+  2. Choisissez "Only specific people can view this app".
+  3. Saisissez l'e-mail de chaque collègue et cliquez sur "Invite".
+  Ils reçoivent un lien par e-mail. Ils n'ont besoin ni de votre PC, ni d'Anaconda.
+
+D. Au quotidien
+  - L'appli va chercher les données Kobo toute seule (toutes les 5 minutes).
+  - Après 12 h sans visite, elle se met en veille : il suffit de cliquer sur
+    "Yes, get this app back up!" pour la réveiller (environ une minute).
