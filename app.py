@@ -14,6 +14,7 @@ import requests
 import streamlit as st
 
 import controles as ct
+import export as ex
 from logos import HISWACA, INS
 
 _v = tuple(int(x) for x in re.findall(r"\d+", st.__version__)[:2])
@@ -240,8 +241,8 @@ conformite = (n_q - q_err) / n_q if n_q else 0
 col_conf = VERT if conformite >= 0.9 else (OR if conformite >= 0.75 else ROUGE)
 n_agents = col_agent[col_agent.str.strip() != ""].nunique()
 
-t1, t2, t3, t4, t5, t6 = st.tabs(["📊 Tableau de bord", "💰 Économie", "👥 Enquêteurs", "🧾 Anomalies",
-                                  "🏥 Fiche établissement", "📘 Règles"])
+t1, t2, t3, t4, t5, t6, t7 = st.tabs(["📊 Tableau de bord", "💰 Économie", "👥 Enquêteurs", "🧾 Anomalies",
+                                      "🏥 Fiche établissement", "🗄️ Base de données", "📘 Règles"])
 
 # ================================================================== TABLEAU DE BORD
 with t1:
@@ -521,8 +522,54 @@ with t5:
         else:
             st.success("Aucune anomalie.")
 
-# ================================================================== RÈGLES
+# ================================================================== BASE DE DONNÉES
 with t6:
+    @st.cache_data(show_spinner="Préparation des bases…")
+    def bases_pretes(_df_brut, _dfp, _A, _anom, cle):
+        return ex.preparer_bases(_df_brut, _dfp, _A, _anom)
+
+    cle_cache = f"{len(df_brut)}-{len(anom)}-{sorted(params.items())}"
+    bases = bases_pretes(df_brut, dfp, A, anom, cle_cache)
+    st.markdown("Téléchargez la base de l'enquête, **séparée par module** (les questions de l'éducation et de la santé sont différentes).")
+    st.caption("La base **brute** est la copie fidèle de Kobo. La base **traitée** contient en plus, pour chaque questionnaire : "
+               "production, consommation intermédiaire, valeur ajoutée, coefficient technique, masse salariale, cotisations, effectif, "
+               "et le contrôle qualité (nombre d'anomalies, codes, statut).")
+    version = st.radio("Version", ["Traitée (recommandée)", "Brute"], horizontal=True)
+    pref = "traitee" if version.startswith("Traitée") else "brute"
+    fmt = st.radio("Format", ["Excel (.xlsx)", "CSV (.csv)"], horizontal=True)
+    seul = st.checkbox("Uniquement les questionnaires sans erreur bloquante", value=False,
+                       help="Exclut les questionnaires marqués « À corriger ». Utile pour une base prête à l'analyse.",
+                       disabled=(pref == "brute"))
+
+    def filtrer(d):
+        if pref == "traitee" and seul and "statut_qualite" in d.columns:
+            return d[d["statut_qualite"] != "À corriger"]
+        return d
+
+    cols = st.columns(2)
+    for col, (nom, lib, coul) in zip(cols, (("Education", "Éducation", VERT), ("Sante", "Santé", CIEL))):
+        d = filtrer(bases[f"{pref}_{nom}"])
+        col.markdown(carte(f"Base {lib}", len(d), f"questionnaires · {d.shape[1]} colonnes", coul), unsafe_allow_html=True)
+        if fmt.startswith("Excel"):
+            col.download_button(f"⬇️ Télécharger {lib} (Excel)", ex.vers_excel({f"{pref}_{nom}": d}),
+                                file_name=f"base_{pref}_{nom.lower()}.xlsx", key=f"x_{pref}_{nom}", type="primary", **ETIRER)
+        else:
+            col.download_button(f"⬇️ Télécharger {lib} (CSV)", ex.vers_csv(d),
+                                file_name=f"base_{pref}_{nom.lower()}.csv", key=f"c_{pref}_{nom}", type="primary", **ETIRER)
+
+    st.markdown("**Les deux modules dans un seul classeur Excel**")
+    classeur = {f"{pref}_{n}": filtrer(bases[f"{pref}_{n}"]) for n in ("Education", "Sante")}
+    st.download_button("⬇️ Télécharger le classeur complet (2 feuilles)", ex.vers_excel(classeur),
+                       file_name=f"base_{pref}_enquete.xlsx", key=f"all_{pref}")
+
+    section("Aperçu")
+    apercu = st.selectbox("Module", ["Éducation", "Santé"])
+    d = filtrer(bases[f"{pref}_{'Education' if apercu == 'Éducation' else 'Sante'}"])
+    tableau(d.head(50), hauteur=380)
+    st.caption("Aperçu limité aux 50 premières lignes. Le fichier téléchargé contient toutes les lignes.")
+
+# ================================================================== RÈGLES
+with t7:
     st.caption("Convention du questionnaire : -9 = information non disponible (ignorée dans les calculs).")
     regles = pd.DataFrame([(k_, v[0], v[1], v[2]) for k_, v in ct.CATALOGUE.items()],
                           columns=["Code", "Gravité", "Contrôle", "Principe"])
